@@ -29,7 +29,7 @@ static const char* kSigSlotLookup =
     "4C 8B 05 ?? ?? ?? ?? 49 8B 40 08 49 8B C8 80 78 19 00 75 ?? 48 8B 17 48 39 50 20 73 ?? 48 8B 40 10 EB ??";
 // ... and the loop over the entries: [SonarData+70h], count [SonarData+78h], 50h bytes each.
 static const char* kSigEntryLoop =
-    "4C 8B BC 24 00 05 00 00 49 8B 7F 70 45 33 E4 41 8B D4 48 89 54 24 78 41 8B 47 78 48 8D 1C 80 48 C1 E3 04";
+    "4C 8B BC 24 00 05 00 00 49 8B 7F 70 45 33 E4 41 8B D4 48 89 94 24 80 00 00 00 41 8B 47 78 48 8D 1C 80 48 C1 E3 04";
 // Where entries are built: id at +0, sonar positions at +8/+10h ... world position at +40h.
 static const char* kSigEntryLayout =
     "48 8D 14 80 48 03 D2 49 8B 04 24 48 89 04 D7 48 8B 45 00 48 89 44 D7 08 49 8B 07 48 89 44 D7 10";
@@ -39,9 +39,8 @@ static const char* kSigEntryWorld = "48 8B 84 24 A8 00 00 00 C5 F8 10 00 C5 F8 1
 // getter (lea rax,[camera] ; ret; then mov rdx, rax), and hands the second to the projection core (+0xb4 and +0x122
 // on build 25472515, +0xbc and +0x12a on 25600401, which added an 8-byte store before them).
 static const char* kSigWorldToScreen =
-    "48 8B C4 55 56 48 81 EC 48 06 00 00 C5 FA 10 15 ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 FA 10 0D ?? ?? ?? ?? "
-    "C5 78 29 48 B8 C5 78 29 50 A8 48 89 58 10 48 8B F1 48 89 78 E8 48 8D 4C 24 30 C5 F8 28 DA 48 8B FA 49 8B E8 "
-    "C5 FA 11 44 24 20 E8";
+    "4C 8B DC 49 89 5B 08 49 89 73 10 4D 89 4B 20 57 41 54 41 55 41 56 41 57 48 81 EC ?? ?? ?? ?? "
+    "C4 C1 78 29 73 C8 C4 C1 78 29 7B B8 C4 41 78 29 43 A8";
 static const char* kSigCameraGetter = "48 8D 05 ?? ?? ?? ?? C3";
 // Projection core: lea rdx,[camera+matrix] at +0x32 (the doubles are converted to floats) ...
 static const char* kSigProjectCore =
@@ -280,11 +279,11 @@ bool FindWorldTargets(const Image& img, WorldTargets& out, std::string& err) {
     if (!w2s) return false;
     // The projection core's call, and the last camera getter call before it (its camera is the one the core gets).
     uint32_t getterCall = 0, coreCall = 0;
-    for (uint32_t at = w2s; at < w2s + 0x200 && img.Contains(at, 8); ++at) {
+    for (uint32_t at = w2s; at < w2s + 0x1000 && img.Contains(at, 8); ++at) {
         if (img.mem[at] != 0xE8) continue;
         const uint32_t t = CallTarget(img, at);
         if (!img.Contains(t, 0x80)) continue;
-        if (MatchSig(img, t, kSigCameraGetter) && MatchSig(img, at + 5, "48 8B D0")) {
+        if (MatchSig(img, t, kSigCameraGetter) && MatchSig(img, at + 5, "48 8B D8 48 8B D0")) {
             getterCall = at;
         } else if (MatchSig(img, t, kSigProjectCore)) {
             coreCall = at;
